@@ -63,12 +63,19 @@ export function ThreadRelationshipsBanner(props: {
       .threads ?? EMPTY_THREAD_SHELLS;
   const shells = useMemo<ReadonlyArray<OrchestrationV2ThreadShell>>(() => {
     const environmentShells: OrchestrationV2ThreadShell[] = [];
+    const liveIds = new Set<ThreadId>();
     for (const thread of threadShells) {
       if (thread.environmentId === props.environmentId) {
         environmentShells.push(thread.source);
+        liveIds.add(thread.source.id);
       }
     }
-    environmentShells.push(...archivedShells);
+    // The archive snapshot can lag; a live shell must win over its stale archived copy.
+    for (const shell of archivedShells) {
+      if (!liveIds.has(shell.id)) {
+        environmentShells.push(shell);
+      }
+    }
     return environmentShells;
   }, [archivedShells, props.environmentId, threadShells]);
   const graph = useMemo(

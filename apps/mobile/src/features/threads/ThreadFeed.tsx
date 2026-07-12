@@ -156,12 +156,16 @@ export interface ThreadFeedProps {
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
 }
 
-async function waitForThreadShell(environmentId: EnvironmentId, threadId: ThreadId): Promise<void> {
+async function waitForThreadShell(
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+): Promise<boolean> {
   const atom = environmentThreadShells.threadShellAtom(scopeThreadRef(environmentId, threadId));
   const deadline = Date.now() + 2_000;
   while (appAtomRegistry.get(atom) === null && Date.now() < deadline) {
     await new Promise<void>((resolve) => setTimeout(resolve, 40));
   }
+  return appAtomRegistry.get(atom) !== null;
 }
 
 function AssistantForkButton(props: {
@@ -206,7 +210,9 @@ function AssistantForkButton(props: {
         })
           .then(async (result) => {
             if (result._tag !== "Success") return;
-            await waitForThreadShell(props.environmentId, targetThreadId);
+            // The fork exists server-side; if its shell never syncs, stay put instead of opening a dead route.
+            const shellReady = await waitForThreadShell(props.environmentId, targetThreadId);
+            if (!shellReady) return;
             navigation.navigate("Thread", {
               environmentId: props.environmentId,
               threadId: targetThreadId,

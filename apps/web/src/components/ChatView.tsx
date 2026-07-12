@@ -2063,6 +2063,9 @@ function ChatViewContent(props: ChatViewProps) {
           : {
               attempts: serverProjection.attempts,
               nodes: serverProjection.nodes,
+              queuedRunIds: new Set<string>(
+                serverProjection.runs.filter((run) => run.status === "queued").map((run) => run.id),
+              ),
             }),
       }),
     [optimisticUserMessages, serverVisibleTurnItems, serverProjection, timelineAttachmentUrlById],

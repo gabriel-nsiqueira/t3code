@@ -172,7 +172,11 @@ if (!apiKey) {
 
 const recording = RECORDINGS[scenario];
 const workspace = await prepareWorkspace(scenario);
-if (scenario === "subagent" || scenario === "tool_call_read_only" || scenario === "todo_list") {
+// An external T3_CURSOR_REPLAY_CWD is a real workspace; never overwrite its package.json or tsconfig.
+if (
+  workspace.remove &&
+  (scenario === "subagent" || scenario === "tool_call_read_only" || scenario === "todo_list")
+) {
   await writeFixtureFiles(workspace.cwd);
 }
 

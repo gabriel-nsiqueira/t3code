@@ -7,10 +7,42 @@ export interface ParseCliArgsOptions {
   readonly booleanFlags?: readonly string[];
 }
 
+// Split a raw string into argv tokens, grouping quoted spans the way a POSIX shell groups words.
+function tokenizeArgString(input: string): string[] {
+  const tokens: string[] = [];
+  let current = "";
+  let quote: '"' | "'" | undefined;
+  let inToken = false;
+  for (const char of input) {
+    if (quote === undefined && (char === '"' || char === "'")) {
+      quote = char;
+      inToken = true;
+      continue;
+    }
+    if (quote !== undefined && char === quote) {
+      quote = undefined;
+      continue;
+    }
+    if (quote === undefined && /\s/.test(char)) {
+      if (inToken || current.length > 0) {
+        tokens.push(current);
+        current = "";
+        inToken = false;
+      }
+      continue;
+    }
+    current += char;
+  }
+  if (inToken || current.length > 0) {
+    tokens.push(current);
+  }
+  return tokens;
+}
+
 /**
  * Parse CLI-style arguments into flags and positionals.
  *
- * Accepts a string (split by whitespace) or a pre-split argv array.
+ * Accepts a string (split by whitespace, honoring quotes) or a pre-split argv array.
  * Supports `--key value`, `--key=value`, and `--flag` (boolean) syntax.
  *
  *   parseCliArgs("")
@@ -32,8 +64,7 @@ export function parseCliArgs(
   args: string | readonly string[],
   options?: ParseCliArgsOptions,
 ): ParsedCliArgs {
-  const tokens =
-    typeof args === "string" ? args.trim().split(/\s+/).filter(Boolean) : Array.from(args);
+  const tokens = typeof args === "string" ? tokenizeArgString(args.trim()) : Array.from(args);
   const booleanSet = options?.booleanFlags ? new Set(options.booleanFlags) : undefined;
 
   const flags: Record<string, string | null> = {};

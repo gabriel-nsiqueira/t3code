@@ -537,16 +537,19 @@ export const claudeAgentSdkQueryRunnerLiveLayer: Layer.Layer<
           ),
           offer: (message) =>
             Queue.offer(promptQueue, message).pipe(
-              Effect.asVoid,
-              Effect.tap(() =>
-                logProtocolEvent({
-                  direction: "outgoing",
-                  stage: "decoded",
-                  payload: {
-                    type: "prompt.offer",
-                    message,
-                  },
-                }),
+              Effect.flatMap((accepted) =>
+                accepted
+                  ? logProtocolEvent({
+                      direction: "outgoing",
+                      stage: "decoded",
+                      payload: {
+                        type: "prompt.offer",
+                        message,
+                      },
+                    })
+                  : Effect.fail(
+                      queryRunnerError("prompt queue is closed; message was dropped", "offer"),
+                    ),
               ),
             ),
           setModel: (model) =>
@@ -987,7 +990,8 @@ const makeClaudeUserMessageWithAttachments = Effect.fnUntraced(function* (input:
   }
 
   for (const attachment of input.attachments) {
-    if (!isSupportedClaudeImageMimeType(attachment.mimeType)) {
+    const mimeType = attachment.mimeType.toLowerCase();
+    if (!isSupportedClaudeImageMimeType(mimeType)) {
       return yield* new ProviderAdapterProtocolError({
         driver: CLAUDE_PROVIDER,
         detail: `Unsupported Claude image attachment type '${attachment.mimeType}'`,
@@ -1019,7 +1023,7 @@ const makeClaudeUserMessageWithAttachments = Effect.fnUntraced(function* (input:
       type: "image",
       source: {
         type: "base64",
-        media_type: attachment.mimeType,
+        media_type: mimeType,
         data: Buffer.from(bytes).toString("base64"),
       },
     });
@@ -1791,7 +1795,7 @@ function buildAssistantArtifacts(input: {
       text: input.text,
       attachments: [],
       streaming: false,
-      createdAt: input.completedAt,
+      createdAt: input.startedAt,
       updatedAt: input.completedAt,
     },
     turnItem: {
@@ -3321,6 +3325,10 @@ export function makeClaudeAdapterV2(
             runFork(Deferred.succeed(decision, "cancel"));
           };
           callbackOptions.signal.addEventListener("abort", abort, { once: true });
+          // A listener added after abort never fires, so an already-cancelled request must resolve here.
+          if (callbackOptions.signal.aborted) {
+            abort();
+          }
           const resolvedDecision = yield* Deferred.await(decision).pipe(
             Effect.ensuring(
               Ref.update(pendingRuntimeRequests, (current) => {

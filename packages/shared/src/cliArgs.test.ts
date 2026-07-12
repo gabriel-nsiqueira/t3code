@@ -131,4 +131,32 @@ describe("parseCliArgs", () => {
       positionals: ["1.2.3"],
     });
   });
+
+  it("groups double-quoted values with spaces", () => {
+    expect(parseCliArgs('--append-system-prompt "always think step by step"')).toEqual({
+      flags: { "append-system-prompt": "always think step by step" },
+      positionals: [],
+    });
+  });
+
+  it("groups single-quoted values with spaces", () => {
+    expect(parseCliArgs("--root '/path with spaces' --chrome")).toEqual({
+      flags: { root: "/path with spaces", chrome: null },
+      positionals: [],
+    });
+  });
+
+  it("groups quoted values in --key=value syntax", () => {
+    expect(parseCliArgs('--effort=high --note="two words"')).toEqual({
+      flags: { effort: "high", note: "two words" },
+      positionals: [],
+    });
+  });
+
+  it("keeps empty quoted strings as empty values", () => {
+    expect(parseCliArgs('--root "" next')).toEqual({
+      flags: { root: "" },
+      positionals: ["next"],
+    });
+  });
 });

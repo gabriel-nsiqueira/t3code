@@ -2,25 +2,53 @@ import { EnvironmentId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import type * as McpInvocationContext from "./McpInvocationContext.ts";
 import { McpSessionRegistry } from "./McpSessionRegistry.ts";
 
-export const layer = Layer.succeed(
-  McpSessionRegistry,
-  McpSessionRegistry.of({
+export const layer = Layer.sync(McpSessionRegistry, () => {
+  const sessions = new Map<string, McpInvocationContext.McpInvocationScope>();
+  return McpSessionRegistry.of({
     issue: ({ threadId, providerInstanceId }) =>
-      Effect.succeed({
-        config: {
+      Effect.sync(() => {
+        const token = `mcp-test:${threadId}`;
+        sessions.set(token, {
           environmentId: EnvironmentId.make("environment:mcp-test"),
           threadId,
-          providerSessionId: `mcp-test:${threadId}`,
+          providerSessionId: token,
           providerInstanceId,
-          endpoint: "http://127.0.0.1/mcp",
-          authorizationHeader: `Bearer mcp-test:${threadId}`,
-        },
+          capabilities: new Set(["preview", "orchestration"]),
+          issuedAt: Date.now(),
+        });
+        return {
+          config: {
+            environmentId: EnvironmentId.make("environment:mcp-test"),
+            threadId,
+            providerSessionId: token,
+            providerInstanceId,
+            endpoint: "http://127.0.0.1/mcp",
+            authorizationHeader: `Bearer ${token}`,
+          },
+        };
       }),
-    resolve: () => Effect.succeed(undefined),
-    revokeProviderSession: () => Effect.void,
-    revokeThread: () => Effect.void,
-    revokeAll: Effect.void,
-  }),
-);
+    resolve: (rawToken) => Effect.sync(() => sessions.get(rawToken)),
+    revokeProviderSession: (providerSessionId) =>
+      Effect.sync(() => {
+        for (const [token, scope] of sessions) {
+          if (scope.providerSessionId === providerSessionId) {
+            sessions.delete(token);
+          }
+        }
+      }),
+    revokeThread: (threadId) =>
+      Effect.sync(() => {
+        for (const [token, scope] of sessions) {
+          if (scope.threadId === threadId) {
+            sessions.delete(token);
+          }
+        }
+      }),
+    revokeAll: Effect.sync(() => {
+      sessions.clear();
+    }),
+  });
+});

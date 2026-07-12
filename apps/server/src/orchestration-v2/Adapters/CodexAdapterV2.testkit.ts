@@ -25,7 +25,7 @@ import {
 export class CodexReplayTranscriptDecodeError extends Schema.TaggedErrorClass<CodexReplayTranscriptDecodeError>()(
   "CodexReplayTranscriptDecodeError",
   {
-    driver: Schema.optional(Schema.String),
+    provider: Schema.optional(Schema.String),
     protocol: Schema.optional(Schema.String),
     scenario: Schema.optional(Schema.String),
     cause: Schema.Defect(),

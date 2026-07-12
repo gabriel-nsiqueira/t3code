@@ -486,6 +486,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(input: {
   readonly attachmentUrlById?: ReadonlyMap<string, string>;
   readonly attempts?: ReadonlyArray<OrchestrationV2RunAttempt>;
   readonly nodes?: ReadonlyArray<OrchestrationV2ExecutionNode>;
+  readonly queuedRunIds?: ReadonlySet<string>;
 }): TimelineEntry[] {
   const committedMessageIds = new Set<string>();
   const entries: TimelineEntry[] = [];
@@ -513,6 +514,16 @@ export function deriveTimelineEntriesFromVisibleTurnItems(input: {
 
   for (const row of input.visibleTurnItems) {
     const { item } = row;
+    // The composer queue control owns still-queued turns; their message joins the timeline when the run starts.
+    if (
+      item.type === "user_message" &&
+      item.inputIntent === "queued_turn" &&
+      item.runId !== null &&
+      input.queuedRunIds?.has(item.runId) === true
+    ) {
+      committedMessageIds.add(item.messageId);
+      continue;
+    }
     const createdAt = projectedItemCreatedAt(row);
     const attempt = resolveAttempt(item);
     const attemptMetadata = attempt === undefined ? {} : { attempt };

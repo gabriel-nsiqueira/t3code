@@ -74,10 +74,14 @@ interface PendingRequest {
   readonly context: PreviewAutomationRequestErrorContext;
 }
 
+// Assignment keys embed the provider session id, which churns per thread, so idle leases must expire.
+const HOST_ASSIGNMENT_IDLE_TTL_MS = 60 * 60 * 1000;
+
 interface HostAssignment {
   readonly clientId: ClientConnection["clientId"];
   readonly connectionId: ClientConnection["connectionId"];
   readonly queue: ClientConnection["queue"];
+  readonly touchedAt: number;
   readonly tabId?: PreviewTabId;
   readonly tabSequence?: number;
 }
@@ -421,8 +425,12 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
     const timeoutMs = input.timeoutMs ?? 15_000;
     const deferred = yield* Deferred.make<unknown, PreviewAutomationError>();
     const route = yield* SynchronizedRef.modify(state, (current) => {
+      const now = Date.now();
       const assignments = new Map(
         Array.from(current.assignments).filter(([, assignment]) => {
+          if (now - assignment.touchedAt > HOST_ASSIGNMENT_IDLE_TTL_MS) {
+            return false;
+          }
           const connection = current.clients.get(assignment.clientId);
           return (
             connection?.connectionId === assignment.connectionId &&
@@ -469,6 +477,7 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
         clientId: connection.clientId,
         connectionId: connection.connectionId,
         queue: connection.queue,
+        touchedAt: now,
         ...(canReuseAssignedTab && assigned.tabId !== undefined ? { tabId: assigned.tabId } : {}),
         ...(canReuseAssignedTab && assigned.tabSequence !== undefined
           ? { tabSequence: assigned.tabSequence }
@@ -561,12 +570,17 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
       const assignments = new Map(current.assignments);
       if (resultTabId === null) {
         const { tabId: _tabId, ...withoutTabId } = assignment;
-        assignments.set(assignmentKey, { ...withoutTabId, tabSequence: requestSequence });
+        assignments.set(assignmentKey, {
+          ...withoutTabId,
+          tabSequence: requestSequence,
+          touchedAt: Date.now(),
+        });
       } else {
         assignments.set(assignmentKey, {
           ...assignment,
           ...(resultTabId === undefined ? {} : { tabId: resultTabId }),
           tabSequence: requestSequence,
+          touchedAt: Date.now(),
         });
       }
       return { ...current, assignments };
