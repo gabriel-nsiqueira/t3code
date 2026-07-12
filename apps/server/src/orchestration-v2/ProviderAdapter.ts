@@ -444,6 +444,7 @@ export type ProviderAdapterV2RollbackTarget =
 export interface ProviderAdapterV2RollbackThreadInput {
   readonly providerThread: OrchestrationV2ProviderThread;
   readonly target: ProviderAdapterV2RollbackTarget;
+  // Turns of providerThread only; ordinals are reused across provider threads, so callers must pre-filter.
   readonly providerThreadTurns: ReadonlyArray<OrchestrationV2ProviderTurn>;
 }
 

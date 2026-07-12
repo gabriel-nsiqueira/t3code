@@ -344,7 +344,8 @@ export interface ClaudeAgentSdkLoggedQueryOptions {
   readonly effort?: ClaudeAgentSdkQueryOptions["effort"];
   readonly includePartialMessages?: true;
   readonly pathToClaudeCodeExecutable?: ClaudeAgentSdkQueryOptions["pathToClaudeCodeExecutable"];
-  readonly extraArgs?: ClaudeAgentSdkQueryOptions["extraArgs"];
+  // extraArgs values come from user launchArgs and may hold secrets, so only the flag names are logged.
+  readonly extraArgNames?: ReadonlyArray<string>;
   readonly allowDangerouslySkipPermissions?: true;
   readonly hasCanUseTool?: true;
   readonly hasEnvironment?: true;
@@ -436,7 +437,7 @@ export function loggedClaudeQueryOptions(
     ...(options.pathToClaudeCodeExecutable === undefined
       ? {}
       : { pathToClaudeCodeExecutable: options.pathToClaudeCodeExecutable }),
-    ...(options.extraArgs === undefined ? {} : { extraArgs: options.extraArgs }),
+    ...(options.extraArgs === undefined ? {} : { extraArgNames: Object.keys(options.extraArgs) }),
     ...(options.allowDangerouslySkipPermissions === true
       ? { allowDangerouslySkipPermissions: true }
       : {}),
@@ -915,7 +916,10 @@ const resolveClaudeRollbackResumeSessionAt = Effect.fn(
       }
 
       const providerTurnsAfterTarget = input.providerThreadTurns.filter(
-        (turn) => turn.ordinal > target.providerTurn.ordinal && isTerminalProviderTurn(turn),
+        (turn) =>
+          turn.providerThreadId === input.providerThread.id &&
+          turn.ordinal > target.providerTurn.ordinal &&
+          isTerminalProviderTurn(turn),
       );
       if (providerTurnsAfterTarget.length === 0) {
         return null;
@@ -1113,7 +1117,11 @@ function permissionModeForClaudeRuntimePolicy(
     case "readOnly":
       return "dontAsk";
     case "dangerFullAccess":
-      return "bypassPermissions";
+      // An unconfined sandbox loosens confinement, not approvals; only full-access mode may skip prompts.
+      if (runtimePolicy.runtimeMode === "full-access") {
+        return "bypassPermissions";
+      }
+      break;
     case "externalSandbox":
     case "workspaceWrite":
     case undefined:
