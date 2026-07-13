@@ -1,4 +1,5 @@
 import { EnvironmentId } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -9,7 +10,7 @@ export const layer = Layer.sync(McpSessionRegistry, () => {
   const sessions = new Map<string, McpInvocationContext.McpInvocationScope>();
   return McpSessionRegistry.of({
     issue: ({ threadId, providerInstanceId }) =>
-      Effect.sync(() => {
+      Effect.map(Clock.currentTimeMillis, (issuedAt) => {
         const token = `mcp-test:${threadId}`;
         sessions.set(token, {
           environmentId: EnvironmentId.make("environment:mcp-test"),
@@ -17,7 +18,7 @@ export const layer = Layer.sync(McpSessionRegistry, () => {
           providerSessionId: token,
           providerInstanceId,
           capabilities: new Set(["preview", "orchestration"]),
-          issuedAt: Date.now(),
+          issuedAt,
         });
         return {
           config: {

@@ -21,6 +21,7 @@ import {
   type PreviewAutomationResponse,
   type PreviewAutomationStreamEvent,
 } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Crypto from "effect/Crypto";
 import * as Deferred from "effect/Deferred";
@@ -424,8 +425,8 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
   ): Effect.fn.Return<A, PreviewAutomationError> {
     const timeoutMs = input.timeoutMs ?? 15_000;
     const deferred = yield* Deferred.make<unknown, PreviewAutomationError>();
+    const now = yield* Clock.currentTimeMillis;
     const route = yield* SynchronizedRef.modify(state, (current) => {
-      const now = Date.now();
       const assignments = new Map(
         Array.from(current.assignments).filter(([, assignment]) => {
           if (now - assignment.touchedAt > HOST_ASSIGNMENT_IDLE_TTL_MS) {
@@ -557,6 +558,7 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
     const resultTabId = responseTabId === undefined ? input.tabId : responseTabId;
     if (resultTabId === undefined) return result;
     const assignmentKey = hostAssignmentKey(input.scope);
+    const touchedAt = yield* Clock.currentTimeMillis;
     yield* SynchronizedRef.update(state, (current) => {
       const assignment = current.assignments.get(assignmentKey);
       if (
@@ -573,14 +575,14 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
         assignments.set(assignmentKey, {
           ...withoutTabId,
           tabSequence: requestSequence,
-          touchedAt: Date.now(),
+          touchedAt,
         });
       } else {
         assignments.set(assignmentKey, {
           ...assignment,
           ...(resultTabId === undefined ? {} : { tabId: resultTabId }),
           tabSequence: requestSequence,
-          touchedAt: Date.now(),
+          touchedAt,
         });
       }
       return { ...current, assignments };
