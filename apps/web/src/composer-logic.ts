@@ -278,3 +278,10 @@ export function replaceTextRange(
   const nextText = `${text.slice(0, safeStart)}${replacement}${text.slice(safeEnd)}`;
   return { text: nextText, cursor: safeStart + replacement.length };
 }
+
+export function appendDroppedFilePaths(text: string, paths: readonly string[]): string {
+  const usablePaths = paths.filter((path) => path.length > 0);
+  if (usablePaths.length === 0) return text;
+  const separator = text.length === 0 || text.endsWith("\n") ? "" : "\n";
+  return `${text}${separator}${usablePaths.join("\n")}`;
+}

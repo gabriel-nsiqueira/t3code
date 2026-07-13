@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  appendDroppedFilePaths,
   clampCollapsedComposerCursor,
   collapseExpandedComposerCursor,
   detectComposerTrigger,
@@ -346,5 +347,41 @@ describe("parseStandaloneComposerSlashCommand", () => {
 
   it("ignores slash commands with extra message text", () => {
     expect(parseStandaloneComposerSlashCommand("/plan explain this")).toBeNull();
+  });
+});
+
+describe("appendDroppedFilePaths", () => {
+  it("uses the path as an empty prompt", () => {
+    expect(appendDroppedFilePaths("", ["/Users/example/report.pdf"])).toBe(
+      "/Users/example/report.pdf",
+    );
+  });
+
+  it("adds one line boundary after existing text", () => {
+    expect(appendDroppedFilePaths("Review this", ["/Users/example/report.pdf"])).toBe(
+      "Review this\n/Users/example/report.pdf",
+    );
+  });
+
+  it("does not add a newline when the prompt already ends with one", () => {
+    expect(appendDroppedFilePaths("Review this\n", ["/Users/example/report.pdf"])).toBe(
+      "Review this\n/Users/example/report.pdf",
+    );
+  });
+
+  it("keeps multiple paths in order on separate lines", () => {
+    expect(
+      appendDroppedFilePaths("Files", [
+        "/Users/example/My File.pdf",
+        "C:\\Users\\example\\My File.csv",
+      ]),
+    ).toBe("Files\n/Users/example/My File.pdf\nC:\\Users\\example\\My File.csv");
+  });
+
+  it("ignores empty paths without changing existing whitespace", () => {
+    expect(appendDroppedFilePaths("  Existing text  ", ["", "/tmp/data.txt", ""])).toBe(
+      "  Existing text  \n/tmp/data.txt",
+    );
+    expect(appendDroppedFilePaths("  Existing text  ", [""])).toBe("  Existing text  ");
   });
 });

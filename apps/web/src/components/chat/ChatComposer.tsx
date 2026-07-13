@@ -36,6 +36,7 @@ import {
   useState,
 } from "react";
 import {
+  appendDroppedFilePaths,
   clampCollapsedComposerCursor,
   type ComposerTrigger,
   collapseExpandedComposerCursor,
@@ -1891,9 +1892,32 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     event.preventDefault();
     dragDepthRef.current = 0;
     setIsDragOverComposer(false);
-    const files = Array.from(event.dataTransfer.files);
-    addComposerImages(files);
-    focusComposer();
+    const imageFiles: File[] = [];
+    const filePaths: string[] = [];
+    for (const file of event.dataTransfer.files) {
+      if (file.type.startsWith("image/")) {
+        imageFiles.push(file);
+        continue;
+      }
+      try {
+        const path = window.desktopBridge?.getPathForFile(file);
+        if (path) filePaths.push(path);
+      } catch {
+        continue;
+      }
+    }
+    addComposerImages(imageFiles);
+    const currentPrompt = promptRef.current;
+    const nextPrompt = appendDroppedFilePaths(currentPrompt, filePaths);
+    if (nextPrompt === currentPrompt) {
+      focusComposer();
+      return;
+    }
+    applyPromptReplacement(
+      currentPrompt.length,
+      currentPrompt.length,
+      nextPrompt.slice(currentPrompt.length),
+    );
   };
   const handleInterruptPrimaryAction = useCallback(() => {
     void onInterrupt();

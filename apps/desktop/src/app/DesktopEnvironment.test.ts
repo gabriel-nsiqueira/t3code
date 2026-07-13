@@ -64,8 +64,16 @@ describe("DesktopEnvironment", () => {
       assert.equal(environment.appRoot, "/repo");
       assert.equal(environment.backendEntryPath, "/repo/apps/server/dist/bin.mjs");
       assert.equal(environment.backendCwd, "/repo");
-      assert.equal(environment.appUserModelId, "com.t3tools.t3code.dev");
-      assert.equal(environment.linuxWmClass, "t3code-dev");
+      assert.deepEqual(environment.branding, {
+        baseName: "T3Code",
+        stageLabel: "Fork Dev",
+        displayName: "T3Code (Fork Dev)",
+      });
+      assert.equal(environment.appUserModelId, "com.gabrielnsiqueira.t3code.dev");
+      assert.equal(environment.linuxDesktopEntryName, "t3code-fork-dev.desktop");
+      assert.equal(environment.linuxWmClass, "t3code-fork-dev");
+      assert.equal(environment.userDataDirName, "t3code-fork-dev");
+      assert.equal(environment.legacyUserDataDirName, "T3Code (Fork Dev)");
       assert.deepEqual(
         Option.map(environment.devServerUrl, (url) => url.href),
         Option.some("http://localhost:5173/"),
@@ -88,12 +96,17 @@ describe("DesktopEnvironment", () => {
       );
 
       assert.equal(environment.isDevelopment, false);
+      assert.deepEqual(environment.branding, {
+        baseName: "T3Code",
+        stageLabel: "Fork",
+        displayName: "T3Code (Fork)",
+      });
       assert.equal(environment.stateDir, "/tmp/t3/userdata-v2");
       assert.equal(environment.logDir, "/tmp/t3/userdata-v2/logs");
       assert.equal(environment.browserArtifactsDir, "/tmp/t3/userdata-v2/browser-artifacts");
       assert.equal(environment.serverSettingsPath, "/tmp/t3/userdata-v2/settings.json");
-      assert.equal(environment.userDataDirName, "t3code-v2");
-      assert.equal(environment.legacyUserDataDirName, "T3 Code (Alpha v2)");
+      assert.equal(environment.userDataDirName, "t3code-fork-v2");
+      assert.equal(environment.legacyUserDataDirName, "T3Code (Fork v2)");
     }),
   );
 
@@ -102,12 +115,12 @@ describe("DesktopEnvironment", () => {
       const environment = yield* makeEnvironment(
         {},
         {
-          T3CODE_DESKTOP_APP_USER_MODEL_ID: " com.t3tools.t3code.dev.local ",
+          T3CODE_DESKTOP_APP_USER_MODEL_ID: " com.gabrielnsiqueira.t3code.dev.local ",
           VITE_DEV_SERVER_URL: "http://localhost:5173",
         },
       );
 
-      assert.equal(environment.appUserModelId, "com.t3tools.t3code.dev.local");
+      assert.equal(environment.appUserModelId, "com.gabrielnsiqueira.t3code.dev.local");
     }),
   );
 
@@ -115,6 +128,7 @@ describe("DesktopEnvironment", () => {
     Effect.gen(function* () {
       const environment = yield* makeEnvironment();
 
+      assert.equal(environment.baseDir, "/Users/alice/.t3code-fork");
       assert.deepEqual(environment.resolvePickFolderDefaultPath(null), Option.none());
       assert.deepEqual(
         environment.resolvePickFolderDefaultPath({ initialPath: " " }),
