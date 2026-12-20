@@ -22,8 +22,8 @@ import {
 export const VOICE_SERVER_MODEL_ID = "voice-server";
 const VOICE_SERVER_URL_ENV = "T3CODE_VOICE_SERVER_URL";
 const DEFAULT_VOICE_SERVER_URL = "http://127.0.0.1:8765";
-// The server takes 2,000 characters; shorter pieces start sooner and the next one is made while one plays.
-const PIECE_LIMIT = 600;
+// The server takes 2,000 characters after its readable rewrite lengthens code names; short pieces start sooner.
+const PIECE_LIMIT = 300;
 // Silence the server appends to each piece, a short pause between pieces of one reply.
 const PIECE_PAUSE_SECONDS = 0.25;
 // Qwen3-TTS language names as the language codes local models declare.
@@ -183,6 +183,8 @@ export const layer = Layer.effect(
               text: piece.text,
               format: "wav",
               check: false,
+              // Code names, versions and numbers come out as words, for English voices.
+              readable: true,
               pad_end: PIECE_PAUSE_SECONDS,
             }),
           ),

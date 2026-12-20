@@ -34,7 +34,7 @@ It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, M
 ### What it adds
 
 - **Voice server read aloud.** `apps/server/src/speech/VoiceServerSynthesis.ts` wraps the local read aloud provider. While the voice server in `~/dev/tools/voice-server` answers, its voices appear as the Voice server model under Read aloud > Local in the app's settings, next to the built in local models, and that model's replies are spoken by the voice server instead of audio.cpp. The app needs no change, since it gets every model and voice from the server.
-- Text goes to the voice server in pieces of up to 600 characters, as WAV without the Whisper check, and is encoded to MP3 like the other local models. Its PCM goes to the word timing model when that model is installed. The voice server has no speed control, so the app changes the playback rate instead.
+- Text goes to the voice server in pieces of up to 300 characters, as WAV without the Whisper check and with its readable rewrite, which turns code names, file names, versions and numbers into words with short pauses around them for English voices. It is encoded to MP3 like the other local models. Since the rewrite changes the words, highlighted words can drift slightly from the audio. Its PCM goes to the word timing model when that model is installed. The voice server has no speed control, so the app changes the playback rate instead.
 - `T3CODE_VOICE_SERVER_URL` points it at another voice server. The default is `http://127.0.0.1:8765`.
 - `fork/` holds the build and install scripts and the fork's release feed, which git ignores.
 

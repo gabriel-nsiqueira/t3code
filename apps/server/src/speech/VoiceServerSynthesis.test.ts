@@ -171,11 +171,20 @@ it.effect("speaks the voice server model through the server as MP3 with timed PC
       span: { start: number; end: number };
     }>;
     const mp3 = parts.filter((part) => part instanceof Uint8Array);
-    expect(bodies.length).toBe(2);
-    expect(bodies[0]).toMatchObject({ voice: "glasha", format: "wav", check: false });
-    expect(pcm.map((part) => part.startSeconds)).toEqual([0, 0.1]);
+    const pieces = VoiceServerSynthesis.voiceServerPieces(long.text);
+    expect(pieces.length).toBeGreaterThan(2);
+    expect(bodies.length).toBe(pieces.length);
+    expect(bodies[0]).toMatchObject({
+      voice: "glasha",
+      format: "wav",
+      check: false,
+      readable: true,
+    });
+    expect(pcm.map((part) => Math.round(part.startSeconds * 10) / 10)).toEqual(
+      pieces.map((_, index) => index / 10),
+    );
     expect(pcm.every((part) => part.rate === 24_000 && part.pcm.length === 2400)).toBe(true);
-    expect(long.text.slice(pcm[0]!.span.start, pcm[1]!.span.end)).toBe(long.text);
+    expect(long.text.slice(pcm[0]!.span.start, pcm.at(-1)!.span.end)).toBe(long.text);
     expect(mp3.reduce((size, part) => size + part.byteLength, 0)).toBeGreaterThan(0);
     expect(localStream).not.toHaveBeenCalled();
   }),
