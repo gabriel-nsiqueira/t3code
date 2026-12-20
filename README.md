@@ -27,6 +27,51 @@ T3 Code runs the coding agents on your machine and gives them one fast interface
 
 It works with Claude Code, Codex, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
 
+## This fork
+
+`gabriel-nsiqueira/t3code` is Gabriel's fork of the T3 Code server. Only the server is forked. The desktop and phone apps stay on upstream nightly, and the fork is a few commits on top of the nightly tag it was built from, so it moves to each new nightly with a rebase.
+
+### What it adds
+
+- **Voice server read aloud.** `apps/server/src/speech/VoiceServerSynthesis.ts` wraps the local read aloud provider. While the voice server in `~/dev/tools/voice-server` answers, its voices appear as the Voice server model under Read aloud > Local in the app's settings, next to the built in local models, and that model's replies are spoken by the voice server instead of audio.cpp. The app needs no change, since it gets every model and voice from the server.
+- Text goes to the voice server in pieces of up to 600 characters, as WAV without the Whisper check, and is encoded to MP3 like the other local models. Its PCM goes to the word timing model when that model is installed. The voice server has no speed control, so the app changes the playback rate instead.
+- `T3CODE_VOICE_SERVER_URL` points it at another voice server. The default is `http://127.0.0.1:8765`.
+- `fork/` holds the build and install scripts and the fork's release feed, which git ignores.
+
+### Branches
+
+`main` is an upstream nightly tag plus the fork's commits. The `upstream` remote is pingdotgg/t3code and `origin` is this fork. To move to a newer nightly, rebase the fork's commits onto its tag, then run the speech tests and the changed files check before building:
+
+```sh
+git fetch upstream --tags
+git rebase --onto v<new nightly> v<old nightly> main
+pnpm install --frozen-lockfile
+vp test run apps/server/src/speech
+node scripts/check-changed.ts v<new nightly>
+```
+
+### Building
+
+A build needs the Node version in `package.json` engines, pnpm 12.26.0 installed with npm since Node 26 ships no corepack, cargo for the resource monitor, and a `.env` at the repository root with the public T3 Connect values of official builds: `T3CODE_RELAY_URL`, `T3CODE_CLERK_PUBLISHABLE_KEY` and `T3CODE_CLERK_CLI_OAUTH_CLIENT_ID`. Official builds bake these in from upstream's repository variables, so they are read out of an installed official binary, and without them T3 Connect stops working. git ignores `.env`.
+
+```sh
+nvm use 26.14.0
+pnpm install --frozen-lockfile
+fork/build.sh 0.1.18-preview.20261220.1
+```
+
+Fork versions use the preview track, named after the nightly they sit on with their own counter. t3 refuses to move a nightly install to a version that reads as stable, such as one with `+fork` build metadata, and lets any track move to a preview. The archive is signed ad hoc for this Mac and not notarized, which is all a local install needs, and it leaves out upstream's telemetry settings.
+
+### Installing
+
+```sh
+fork/install.sh 0.1.18-preview.20261220.1
+```
+
+The script serves `fork/feed` on `127.0.0.1:8781` and runs `t3 update` with `T3CODE_RELEASE_BASE_URL` pointing at it. t3 checks the archive against `SHA256SUMS`, unpacks it under `~/.t3/runtime/versions`, and runs the new build's database check before switching. Decline the restart it offers and restart later with `t3 service restart`, since agent sessions run on that service. A preview build has no update feed, so the service never replaces it on its own.
+
+To go back to upstream, run `t3 update --channel nightly --allow-downgrade`. A preview version sorts above every nightly of the same base version, which is why going back needs `--allow-downgrade`.
+
 ## What you get
 
 - **Your subscriptions.** T3 Code does not resell tokens. It drives the agents you are already signed in to.
